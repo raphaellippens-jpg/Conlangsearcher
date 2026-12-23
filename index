@@ -1,0 +1,391 @@
+
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ārt Translator</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b0b12;
+  --panel: #151522;
+  --accent: #a78bfa;
+  --text: #f4f2ff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+}
+header, main {
+  max-width: 1100px;
+  margin: auto;
+  padding: 22px;
+}
+header { border-bottom: 1px solid #303047; }
+.brand { font-size: 25px; font-weight: 800; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0; }
+button, .tab {
+  background: #1d1d2c;
+  color: white;
+  border: 1px solid #303047;
+  border-radius: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.active { border-color: var(--accent); }
+.panel {
+  background: var(--panel);
+  border: 1px solid #303047;
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field, .output {
+  width: 100%;
+  background: #0d0d17;
+  color: white;
+  border: 1px solid #303047;
+  border-radius: 10px;
+  padding: 13px;
+  font: inherit;
+}
+textarea { min-height: 145px; resize: vertical; }
+.output { min-height: 145px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.muted { color: #aaa8bd; }
+.small { font-size: 12px; }
+.hidden { display: none; }
+.result { padding: 12px 0; border-bottom: 1px solid #303047; }
+.word { font-size: 22px; font-weight: bold; }
+.unknown { color: #fbbf24; text-decoration: underline dotted; }
+.pill { font-size: 11px; color: #aaa; }
+@media(max-width:700px) {
+  .grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Ārt Translator</div>
+  <div class="muted">Vertaler · Woordenboek · Grammatica</div>
+</header>
+
+<main>
+<nav class="tabs">
+  <button class="tab active" data-tab="translate">Vertaler</button>
+  <button class="tab" data-tab="dictionary">Woordenboek</button>
+  <button class="tab" data-tab="rules">Regels</button>
+  <button class="tab" data-tab="manage">Woorden beheren</button>
+</nav>
+
+<section id="translate" class="view">
+<div class="panel">
+<h2>Live vertaler</h2>
+<div class="grid">
+  <div>
+    <label>NEDERLANDS</label>
+    <textarea id="source" class="field">De grote jongen loopt naar huis.</textarea>
+  </div>
+  <div>
+    <label>ĀRT</label>
+    <div id="translation" class="output"></div>
+  </div>
+</div>
+<p id="diagnostics" class="muted small"></p>
+<button id="copyTranslation">Kopieer vertaling</button>
+</div>
+<div class="panel">
+<h3>Herkenningslogboek</h3>
+<div id="log" class="muted small"></div>
+</div>
+</section>
+
+<section id="dictionary" class="view hidden">
+<div class="panel">
+<h2>Woordopzoeker</h2>
+<input id="search" class="field" placeholder="Zoek een Nederlands of Ārt woord...">
+<div id="searchResults"></div>
+</div>
+</section>
+
+<section id="rules" class="view hidden">
+<div class="panel">
+<h2>Grammaticaregels</h2>
+<h3>Werkwoorden</h3>
+<p>Geen vervoegingen. Altijd het infinitief.</p>
+<h3>Meervoud</h3>
+<p>Voeg òn toe aan zelfstandige naamwoorden.</p>
+<h3>Lidwoord</h3>
+<p>lā is het enige lidwoord.</p>
+<h3>Verwijswoord</h3>
+<p>òlgà is het enige verwijswoord.</p>
+<h3>Tijden</h3>
+<p>Verleden: Fèrt</p>
+<p>Tegenwoordig: Trèf</p>
+<p>Toekomst: Trēf</p>
+<h3>Bijvoeglijke naamwoorden</h3>
+<p>Grondwoord: drùf</p>
+<p>Vergrotend: drùfst</p>
+<p>Overtreffend: drùfstè</p>
+<h3>Zinsvolgorde</h3>
+<p>SVO: Onderwerp, werkwoord, lijdend voorwerp.</p>
+<h3>Leestekens</h3>
+<p>., ! en ? staan aan het begin van de zin.</p>
+<p>Een komma geeft een korte pauze.</p>
+</div>
+</section>
+
+<section id="manage" class="view hidden">
+<div class="panel">
+<h2>Woorden beheren</h2>
+<p class="muted">Eén woord per regel: Nederlands = Ārt</p>
+<textarea id="bulk" class="field" placeholder="huis = ēksīlg&#10;lopen = fòspòr"></textarea>
+<button id="importBulk">Importeer woorden</button>
+<button id="exportData">Exporteer JSON</button>
+<p id="manageStatus" class="small"></p>
+
+<hr>
+<h3>Nieuw woord</h3>
+<input id="newNl" class="field" placeholder="Nederlands">
+<input id="newArt" class="field" placeholder="Ārt">
+<select id="newType" class="field">
+<option>zelfstandig naamwoord</option>
+<option>bijvoeglijk naamwoord</option>
+<option>werkwoord</option>
+<option>bijwoord/functiewoord</option>
+</select>
+<button id="addWord">Toevoegen</button>
+</div>
+</section>
+</main>
+
+<script>
+const START = [
+["mens","ùþèrt","zelfstandig naamwoord"],
+["man","brèþèm","zelfstandig naamwoord"],
+["vrouw","klàrk","zelfstandig naamwoord"],
+["kind","plōw","zelfstandig naamwoord"],
+["jongen","hēdrāh","zelfstandig naamwoord"],
+["meisje","fāt","zelfstandig naamwoord"],
+["huis","ēksīlg","zelfstandig naamwoord"],
+["water","spìrklìn","zelfstandig naamwoord"],
+["groot","pālìlt","bijvoeglijk naamwoord"],
+["klein","fìz","bijvoeglijk naamwoord"],
+["diep","gàplùmp","bijvoeglijk naamwoord"],
+["ondiep","brīhēm","bijvoeglijk naamwoord"],
+["mooi","drèvēw","bijvoeglijk naamwoord"],
+["goed","pìplìs","bijvoeglijk naamwoord"],
+["lopen","fòspòr","werkwoord"],
+["gaan","spēplīlg","werkwoord"],
+["zijn","spūf","werkwoord"],
+["hebben","fīz","werkwoord"],
+["eten","vābrōs","werkwoord"],
+["drinken","nīststrūls","werkwoord"],
+["en","zàrt","bijwoord/functiewoord"],
+["of","stāw","bijwoord/functiewoord"],
+["niet","stràh","bijwoord/functiewoord"],
+["met","swìh","bijwoord/functiewoord"],
+["naar","gòþēl","bijwoord/functiewoord"]
+];
+
+let entries = JSON.parse(localStorage.getItem("artDictionary") || "null")
+  || START.map(([nl,art,type])=>({nl,art,type}));
+
+const $ = id => document.getElementById(id);
+const norm = s => s.toLowerCase().trim();
+
+function save() {
+  localStorage.setItem("artDictionary",JSON.stringify(entries));
+}
+
+function lookup(word) {
+  const w = norm(word);
+  let exact = entries.find(e=>norm(e.nl)===w);
+  if(exact) return {entry:exact,form:"basisvorm"};
+
+  const irregular = {
+    liep:"lopen", liepen:"lopen", gelopen:"lopen",
+    loopt:"lopen", loopt:"lopen",
+    was:"zijn", waren:"zijn", ben:"zijn",
+    bent:"zijn", is:"zijn",
+    heeft:"hebben", had:"hebben", hadden:"hebben",
+    ging:"gaan", gingen:"gaan", gegaan:"gaan",
+    mooier:"mooi", mooie:"mooi",
+    mooist:"mooi", mooiste:"mooi",
+    groter:"groot", grote:"groot",
+    grootste:"groot", grootst:"groot",
+    dieper:"diep", diepe:"diep",
+    diepste:"diep", diepst:"diep",
+    ondieper:"ondiep", ondiepe:"ondiep",
+    ondiepst:"ondiep", ondiepste:"ondiep"
+  };
+
+  if(irregular[w]) {
+    const e=entries.find(x=>norm(x.nl)===irregular[w]);
+    if(e) {
+      let form="verbogen vorm";
+      if(w.endsWith("er")) form="vergrotende trap";
+      if(w.endsWith("st")||w.endsWith("ste")) form="overtreffende trap";
+      return {entry:e,form};
+    }
+  }
+
+  // Nederlandse adjectiefvormen
+  for(const e of entries.filter(x=>x.type==="bijvoeglijk naamwoord")) {
+    const b=norm(e.nl);
+    if(w===b+"e") return {entry:e,form:"verbogen vorm"};
+    if(w===b+"er") return {entry:e,form:"vergrotende trap"};
+    if(w===b+"st"||w===b+"ste") return {entry:e,form:"overtreffende trap"};
+  }
+
+  // Regelmatige werkwoordsvormen
+  for(const e of entries.filter(x=>x.type==="werkwoord")) {
+    const b=norm(e.nl);
+    if(b.endsWith("en")) {
+      const stem=b.slice(0,-2);
+      if([stem+"t",stem+"de",stem+"den",stem+"te",stem+"ten"].includes(w))
+        return {entry:e,form:"werkwoordsvorm"};
+    }
+  }
+
+  // Meervouden
+  for(const e of entries.filter(x=>x.type==="zelfstandig naamwoord")) {
+    const b=norm(e.nl);
+    if(w===b+"en"||w===b+"s")
+      return {entry:e,form:"meervoud"};
+  }
+
+  return null;
+}
+
+function translate() {
+  const text=$("source").value;
+  const tokens=text.match(/[A-Za-zÀ-žĀ-ž]+|[.,!?;:]/gu)||[];
+  let result=[],logs=[],unknown=[];
+  let sentenceStart=true;
+
+  for(const token of tokens) {
+    if([".","!","?"].includes(token)) {
+      if(result.length) result[result.length-1].punct=token;
+      sentenceStart=true;
+      continue;
+    }
+
+    if(token===",") {
+      result.push({word:","});
+      continue;
+    }
+
+    const found=lookup(token);
+    if(!found) {
+      result.push({word:token,unknown:true});
+      unknown.push(token);
+      logs.push(token+" → niet gevonden");
+      continue;
+    }
+
+    let art=found.entry.art;
+    if(found.entry.type==="bijvoeglijk naamwoord") {
+      if(found.form==="vergrotende trap") art+="st";
+      if(found.form==="overtreffende trap") art+="stè";
+    }
+
+    result.push({word:art});
+    logs.push(token+" → "+found.entry.nl+" → "+art+" ("+found.form+")");
+  }
+
+  let sentences=[],current=[];
+  for(const item of result) {
+    if(item.word===",") {
+      current.push(",");
+      continue;
+    }
+    current.push(item.word);
+    if(item.punct) {
+      sentences.push(item.punct+" "+current.join(" "));
+      current=[];
+    }
+  }
+  if(current.length) sentences.push(". "+current.join(" "));
+
+  $("translation").textContent=sentences.join(" ");
+  $("diagnostics").textContent=unknown.length
+    ? "Onbekende woorden: "+unknown.join(", ")
+    : "Alle woorden herkend.";
+  $("log").innerHTML=logs.map(x=>"<div class='result'>"+x+"</div>").join("");
+}
+
+function renderSearch() {
+  const q=norm($("search").value);
+  const matches=entries.filter(e=>
+    norm(e.nl).includes(q)||norm(e.art).includes(q)
+  );
+  $("searchResults").innerHTML=matches.map(e=>
+    `<div class="result"><div class="word">${e.nl} → ${e.art}</div><span class="pill">${e.type}</span></div>`
+  ).join("")||"Geen resultaten.";
+}
+
+document.querySelectorAll(".tab").forEach(button=>{
+  button.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b===button));
+    document.querySelectorAll(".view").forEach(v=>v.classList.toggle("hidden",v.id!==button.dataset.tab));
+    renderSearch();
+  };
+});
+
+$("source").addEventListener("input",translate);
+$("search").addEventListener("input",renderSearch);
+
+$("copyTranslation").onclick=()=>{
+  navigator.clipboard.writeText($("translation").textContent);
+};
+
+$("importBulk").onclick=()=>{
+  let count=0;
+  $("bulk").value.split("\n").forEach(line=>{
+    const parts=line.split("=");
+    if(parts.length<2)return;
+    const nl=parts[0].trim();
+    const art=parts.slice(1).join("=").trim();
+    if(!nl||!art)return;
+    const existing=entries.findIndex(e=>norm(e.nl)===norm(nl));
+    const obj={nl,art,type:"zelfstandig naamwoord"};
+    if(existing>=0)entries[existing]=obj;
+    else entries.push(obj);
+    count++;
+  });
+  save();
+  $("manageStatus").textContent=count+" woorden geïmporteerd.";
+  translate();
+};
+
+$("addWord").onclick=()=>{
+  const nl=$("newNl").value.trim();
+  const art=$("newArt").value.trim();
+  if(!nl||!art)return;
+  entries.push({nl,art,type:$("newType").value});
+  save();
+  $("manageStatus").textContent="Woord toegevoegd.";
+  $("newNl").value="";
+  $("newArt").value="";
+  translate();
+};
+
+$("exportData").onclick=()=>{
+  const blob=new Blob([JSON.stringify(entries,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="art-woordenboek.json";
+  a.click();
+};
+
+translate();
+renderSearch();
+</script>
+</body>
+</html>
